@@ -5,14 +5,15 @@
   if(!root)return;
   const employees=window.TEAM_EMPLOYEES||[];
   if(!window.StudioStore||!window.StudioViews){root.querySelector('#view-content').textContent='工作台模块未能加载，请检查本地文件是否完整。';return;}
-  const session = new Map();
-  const store=window.StudioStore.create(employees,{storage:{getItem:key=>session.get(key) || null,setItem:(key,value)=>session.set(key,value)},host:null});
+  const publicPrefix='xiaxia-public-v1:'+location.pathname.replace(/\/index\.html$/,'/')+':';
+  const store=window.StudioStore.create(employees,{storage:{getItem:key=>localStorage.getItem(publicPrefix+key),setItem:(key,value)=>localStorage.setItem(publicPrefix+key,value)},host:null});
   const inline=root.dataset.inline==='true';
   const runtime=window.StudioRuntime?.create({disabled:inline||!/^https?:$/.test(location.protocol)});
   const visibleState=()=>runtime?.visibleState(store.getState())||store.getState();
   const viewStore={...store,getState:visibleState,blockers:id=>window.StudioTrash?.blockers(store.getState(),runtime?.trash.items||[],id,store.blockers(id))||store.blockers(id)};
   const workspaceSync=window.StudioWorkspaceSync?.create(store,{disabled:inline||!/^https?:$/.test(location.protocol)});
   const production=window.StudioProduction?.create({request:runtime?.request,isDeleted:runtime?.isDeleted,ready:()=>Boolean(runtime?.ready()),isConnected:()=>runtime?.connection.state==='online',disabled:inline||!/^https?:$/.test(location.protocol)});
+  window.StudioScripts.configure({publicOnly:true});
   const productionRunSync=window.StudioProduction?.createRunSynchronizer(runtime);
   function readSessionMap(key){try{const value=JSON.parse(sessionStorage.getItem(key)||'[]');return new Map(Array.isArray(value)?value.filter(item=>Array.isArray(item)&&item.length===2&&typeof item[0]==='string').slice(-100):[]);}catch{return new Map();}}
   const productionDrafts=readSessionMap('creative-workbench-production-drafts-v1'),productionRequests=readSessionMap('creative-workbench-production-requests-v1');
@@ -221,6 +222,7 @@
     all('[data-runtime-detail]').forEach(el=>{if(detailStates.has(el.dataset.runtimeDetail))el.open=detailStates.get(el.dataset.runtimeDetail);});
     mediaForms.forEach(form=>{const replacement=one('form[data-form="'+form.dataset.form+'"]');replacement?.replaceWith(form);});
     for(const replacement of all('#view-content [data-media-preview-key]')){const saved=mediaPreviews.get(replacement.dataset.mediaPreviewKey);if(saved){replacement.replaceWith(saved);if(saved.hidden){const fallback=saved.closest('[data-media-result]')?.querySelector('[data-media-fallback]');if(fallback)fallback.hidden=false;}}}
+    window.StudioScripts.updateLinks();
     syncMediaControls();
     layout?.refresh();
     const connection=runtime?.connection,status=one('.executor-status');
@@ -248,6 +250,7 @@
     returnTarget={id:returnFocus?.id,action:returnFocus?.dataset?.action,entity:returnFocus?.dataset?.id};
     if(inline){panel.innerHTML='<button type="button" class="icon-button modal-close cursor-interaction" data-action="close-dialog" aria-label="关闭">×</button>'+markup;panel.hidden=false;panel.scrollIntoView({block:'start',behavior:'instant'});}
     else{one('#dialog-body').innerHTML=markup;if(!dialog.open)dialog.showModal();}
+    window.StudioScripts.updateLinks();
     const host=inline?panel:one('#dialog-body');const heading=host.querySelector('h2');if(heading){heading.id='studio-modal-title';if(!inline)dialog.setAttribute('aria-labelledby',heading.id);}
     icons();requestAnimationFrame(()=>host.querySelector('input:not([type="hidden"]),textarea,select,button')?.focus({preventScroll:true}));
   }
@@ -506,8 +509,8 @@
     if(action==='team-select'){dispatch({type:'SET_UI',selectedEmployeeId:id});return;}
     if(action==='project-tab'){if(s.view!=='project'&&p)dispatch({type:'SELECT_PROJECT',id:p.id});try{await switchProjectTab(id);}catch(error){toast('当前修改尚未保存，已保留本页。'+error.message);}return;}
     if(action==='home-project-tab'){
-      const target=s.projects.find(item=>item.id===id&&!item.isDemo),tab=control.dataset.projectTab;
-      if(!target||!['assets','tasks'].includes(tab))return;
+      const target=s.projects.find(item=>item.id===id),tab=control.dataset.projectTab;
+      if(!target||!['assets','tasks','characters','production'].includes(tab))return;
       dispatch({type:'SELECT_PROJECT',id:target.id});dispatch({type:'SET_UI',projectTab:tab});return;
     }
     if(action==='project-discussion-toggle'){
@@ -550,7 +553,7 @@
       const payload={project:{id:project.id,title:project.title,kind:project.kind,brief:project.brief,members:project.members},prompt,reviewMode};
       const fingerprint=JSON.stringify(payload);let requestId=productionRequests.get(fingerprint);
       if(typeof requestId!=='string'){requestId=crypto.randomUUID();productionRequests.set(fingerprint,requestId);saveProductionSession();}
-      try{await production.start({...payload,requestId});productionRequests.delete(fingerprint);productionDrafts.delete(key);saveProductionSession();rerender();toast('团队已开始自动协作，真实进展与交付会自动更新。');}
+      try{if(window.StudioScripts.hasDraft(project.id))await window.StudioScripts.save(project.id);await production.start({...payload,requestId});productionRequests.delete(fingerprint);productionDrafts.delete(key);saveProductionSession();rerender();toast('团队已开始自动协作，真实进展与交付会自动更新。');}
       catch(error){formError(form,error.message);toast(error.message);}return;
     }
     if(form.dataset.form==='production-review'){
@@ -563,7 +566,16 @@
       try{const updated=await production.review(id,{expectedRevision,stageId,action,note});productionDrafts.delete(key);saveProductionSession();rerender();const approved=updated||production.find(id);if(action==='approve'&&stageId==='visual'&&visualApprovalKey(approved)){try{await openVisualAssets(approved,approvalPosition);}catch(error){toast('美术设定已确认。'+error.message);}}else if(action==='approve'&&(updated?.status==='completed'||production.find(id)?.status==='completed')){try{await openProductionCanvas(approved);}catch(error){toast('文稿已确认。'+error.message);}}else toast(action==='revise'?'修改意见已交回，旧版本保留。':'已记录你的认可，团队按流程继续交接。');}
       catch(error){formError(form,error.message);toast(error.message);}return;
     }
-    if(form.dataset.form==='new-project'){submitForm(form,{type:'CREATE_PROJECT',...fields,members:data.getAll('members'),useTemplate:data.has('useTemplate')},'已创建本地项目，任务尚未开始执行。');return;}
+    if(form.dataset.form==='new-project'){
+      try{window.StudioScripts.validateNew();}catch(error){formError(form,error.message);return;}
+      const result=store.dispatch({type:'CREATE_PROJECT',...fields,members:data.getAll('members'),useTemplate:data.has('useTemplate')});
+      if(!result.ok){formError(form,result.error);return;}
+      const staged=window.StudioScripts.takeNew(result.id);closeDialog();
+      if(!staged){toast('已创建项目。');return;}
+      try{await window.StudioScripts.save(result.id);toast('项目已创建，原稿已保存。');}
+      catch(error){toast('项目已创建，原稿待保存：'+error.message);window.StudioScripts.open(result.id);}
+      return;
+    }
     if(form.dataset.form==='new-task'){submitForm(form,{type:'CREATE_TASK',...fields,dependencies:data.getAll('dependencies')},'已创建待安排任务。');return;}
     if(form.dataset.form==='update-task'){submitForm(form,{type:'UPDATE_TASK',...fields},'进展已登记在本地。');return;}
     if(form.dataset.form==='decision'){submitForm(form,{type:'DECIDE',...fields},'已记录你的拍板。');return;}
@@ -706,6 +718,7 @@
     if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='k'){event.preventDefault();openSearch();}
     if(event.target.id==='message-text'&&(event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();event.target.closest('form').requestSubmit();}
   });
+  if(location.hash==='#script'){store.dispatch({type:'SELECT_PROJECT',id:'demo-lighthouse'});store.dispatch({type:'SET_UI',projectTab:'production'});}
   if(location.hash==='#characters') { store.dispatch({type:'SELECT_PROJECT',id:'demo-lighthouse'}); store.dispatch({type:'SET_UI',projectTab:'characters'}); }
   store.subscribe(render);runtime?.subscribe(render);production?.subscribe(render);workspaceSync?.subscribe(syncNotice);render();syncNotice();
   Promise.resolve(workspaceSync?.start()).then(()=>runtime?.connect()).then(async()=>{await runtime?.loadScope(runtimeScope(visibleState()),true);await runtime?.refreshMedia();await production?.refresh(V.project(visibleState())?.id);});

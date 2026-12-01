@@ -24,6 +24,9 @@
   <script src="lib/store.js?v=20261025-review-mode" defer></script>
   <script src="lib/views.js?v=20261026-image-preview" defer></script>
   <script src="lib/layout.js?v=20261025-results-framing" defer></script>
+  <link rel="stylesheet" href="styles/script-editor.css">
+  <script src="lib/script-file.js" defer></script>
+  <script src="lib/script-editor.js" defer></script>
   <script src="app.js?v=20261026-image-preview" defer></script>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
   <link rel="stylesheet" href="styles/showcase.css">
@@ -48,7 +51,7 @@
       <button class="nav-item" type="button" data-nav="assets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7a2 2 0 0 1 2-2H10l2 2h6.5a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7Z"/><path d="M8 12h8M8 16h5"/></svg><span>共享成果</span></button>
     </nav>
     <section class="sidebar-section" aria-labelledby="project-nav-title">
-      <div class="sidebar-section-label"><h2 id="project-nav-title">示例项目</h2></div>
+      <div class="sidebar-section-label"><h2 id="project-nav-title">项目空间</h2></div>
       <div id="project-nav" class="sidebar-list"></div>
     </section>
     <section class="sidebar-section partners-section" aria-labelledby="partner-nav-title">
@@ -63,7 +66,7 @@
   <div class="workspace-main">
     <header class="workspace-topbar">
       <div class="topbar-context"><button class="icon-button mobile-menu" type="button" data-action="toggle-sidebar" aria-label="打开导航菜单" aria-controls="studio-sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div><p id="view-eyebrow" class="eyebrow">夏夏工作台</p><h1 id="view-title">总策划台</h1></div></div>
-      <div class="topbar-status"><span id="context-info" class="context-info">影视与游戏，共同创作</span><button class="topbar-search" type="button" data-action="open-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.7" cy="10.7" r="6.5"/><path d="m15.6 15.6 4.4 4.4"/></svg><span>搜索项目、成果或伙伴…</span><kbd>⌘ K</kbd></button><span class="pill demo" title="展示内容来自公开示例，操作仅在本页有效。">公开展示版</span></div>
+      <div class="topbar-status"><span id="context-info" class="context-info">影视与游戏，共同创作</span><button class="topbar-search" type="button" data-action="open-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.7" cy="10.7" r="6.5"/><path d="m15.6 15.6 4.4 4.4"/></svg><span>搜索项目、成果或伙伴…</span><kbd>⌘ K</kbd></button><button class="button-primary topbar-new" type="button" data-action="new-project">新建项目</button><span class="pill demo" title="内置公开示例；个人项目与原稿仅保存在此浏览器。">公开展示版</span></div>
     </header>
     <div id="save-notice" class="save-notice" role="status" hidden></div>
     <div id="workspace-sync-notice" class="save-notice" role="status" hidden></div>
